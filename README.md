@@ -37,7 +37,7 @@ python -m venv .venv
 pip install -r requirements.txt
 
 # 3) Run the analysis (edit paths as needed)
-python run.py --func data/sub-06_ses-action01_task-action_run-01_bold.nii.gz --events data/sub-06_ses-action01_task-action_run-01_events.tsv --bold-json data/sub-06_ses-action01_task-action_run-01_bold.json --t1 data/sub-06_ses-action01_run-01_T1w.nii.gz --outdir outputs/sub-06_run-1
+python run.py --func data/sub-01_task-MID_bold.nii.gz --events data/sub-01_task-MID_events.tsv --bold-json data/sub-01_task-MID_run-1_bold.json --t1 data/sub-01_T1w.nii.gz --outdir outputs/sub-01_run-1 --gain-pattern "win big" "win small" --neutral-pattern "loss big" "loss small"
 ```
 
 Outputs will be written under the folder you set with `--outdir`.
