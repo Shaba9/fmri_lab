@@ -13,6 +13,8 @@ from nilearn.glm.first_level import FirstLevelModel, make_first_level_design_mat
 
 
 # -------------------- I/O --------------------
+# What: Extracts TR (seconds per volume) from BIDS metadata.
+# Why: The GLM must align event times to the fMRI sampling grid; a wrong TR breaks timing and statistics.
 def read_tr(bold_json_path: Path) -> float:
     with open(bold_json_path, 'r') as f:
         meta = json.load(f)
@@ -22,6 +24,15 @@ def read_tr(bold_json_path: Path) -> float:
 
 
 # -------------------- Masking & Segmentation --------------------
+# What:
+# EPI mask: Finds brain within the functional image.
+# T1 brain mask: Finds brain within high‑res anatomy.
+# KMeans segmentation: Splits T1 into CSF/GM/WM and returns binary masks + a labeled map.
+
+# Why:
+# Masks restrict analysis to brain tissue, improving Signal-to-Noise Ratio.
+# GM mask focuses stats where neural activation is meaningful.
+# Unsupervised segmentation (K=3) is lightweight and robust for lab settings.
 def compute_epi_brain_mask(func_img):
     return masking.compute_epi_mask(func_img)
 
@@ -63,6 +74,13 @@ def kmeans_t1_segmentation(t1_img, t1_brain_mask_img, n_classes=3):
 
 
 # -------------------- Design & Diagnostics --------------------
+# What:
+# Builds a design matrix from events.tsv using HRF convolution and high‑pass drift (cosine basis).
+# Saves unique trial types and design column names for QC; plots a heatmap.
+
+# Why:
+# The design matrix is the statistical blueprint.
+# QC artifacts (misnamed columns, missing conditions, timing errors) are easy to spot before modeling.
 def build_design_matrix(events_tsv, n_scans, tr, outdir: Path, hrf_model='glover', drift=0.01):
     frame_times = np.arange(n_scans) * tr
     events = pd.read_csv(events_tsv, sep='\t')
@@ -95,6 +113,14 @@ def build_design_matrix(events_tsv, n_scans, tr, outdir: Path, hrf_model='glover
 
 
 # -------------------- Contrast logic (robust to names like "win big") --------------------
+# What:
+# Auto‑builds contrasts from the internal GLM design (prevents column order mismatch).
+# Uses token matching to find gain/neutral columns (e.g., “win”, “neutral”, or fallback to “loss”).
+# Adds pairwise magnitude contrasts when present (e.g., win big > win small).
+
+# Why:
+# Real datasets differ in naming; this stays resilient without manual recoding.
+# Ensures core MID contrasts (gain > neutral) are captured even with varied labels.
 def infer_contrasts_from_internal_dm(dm, gain_tokens=None, neutral_tokens=None):
     """
     Build:
@@ -158,6 +184,16 @@ def dict_to_contrast_vector(contrast_dict, design_matrix):
 
 
 # -------------------- Main --------------------
+# What:
+# Prepares data, constructs masks, applies smoothing, builds design, and fits first‑level GLM.
+# Uses GM∩EPI as the analysis mask; uses pre-smoothed data to keep modeling explicit.
+# Produces the primary statistical outputs (z‑maps) and images for quick interpretation.
+
+# Why:
+# Smoothing boosts SNR & meets standard fMRI practice.
+# GM∩EPI assures valid voxels and avoids non‑neural tissues.
+# External design and internal design check guard against regressors drift or mismatch.
+# These are the deliverables: spatial maps of where the brain differentiates conditions (e.g., gain > neutral).
 def main():
     parser = argparse.ArgumentParser(description='MID fMRI: T1 segmentation + first-level GLM (robust)')
     parser.add_argument('--func', required=True, type=Path)
